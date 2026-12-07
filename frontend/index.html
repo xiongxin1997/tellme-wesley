@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>任务管理 · 工作台</title>
+  <style>
+    :root { color-scheme: light; font: 100% system-ui, "Microsoft YaHei", sans-serif; color: #172239; background: #f5f7fc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .55; }
+    :focus-visible { outline: 3px solid #6c62e8; outline-offset: 2px; }
+    header { background: white; border-bottom: 1px solid #e1e6ef; }
+    .brand, main { max-width: 67rem; margin: auto; padding-inline: clamp(1rem, 4vw, 2rem); }
+    .brand { display: flex; align-items: center; gap: .625rem; min-height: 4rem; font-weight: 700; }
+    .brand-icon { display: grid; place-items: center; width: 2rem; height: 2rem; background: #5045cc; color: white; border-radius: .6rem; }
+    main { padding-block: clamp(2rem, 5vw, 3.5rem); }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.4rem); letter-spacing: -.035em; }
+    h2 { font-size: 1.125rem; }
+    .heading, .toolbar, .actions, .filters { display: flex; align-items: center; gap: .75rem; }
+    .heading, .toolbar { justify-content: space-between; }
+    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: 1.5rem 0; }
+    .summary div, .panel { border: 1px solid #e1e6ef; border-radius: .875rem; background: white; }
+    .summary div { padding: clamp(.75rem, 3vw, 1.25rem); }
+    .summary strong { display: block; margin-top: .3rem; font-size: clamp(1.5rem, 3vw, 2rem); font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; padding: .25rem .55rem; border-radius: .4rem; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+    [data-status="todo"] { color: #48536b; background: #eef1f6; }
+    [data-status="doing"] { color: #4535a7; background: #eeeaff; }
+    [data-status="done"] { color: #17684d; background: #e6f5ec; }
+    .toolbar { padding: 1rem 1.25rem; flex-wrap: wrap; }
+    .filters { flex-wrap: wrap; }
+    input, select, .primary, .secondary { min-height: 2.6rem; border: 1px solid #cbd3e1; border-radius: .5rem; padding: .5rem .75rem; background: white; color: inherit; }
+    .filters input { width: min(12rem, 100%); }
+    select { appearance: none; padding-right: 2rem; background: linear-gradient(45deg, transparent 50%, #59647a 50%) calc(100% - .95rem) 52% / .28rem .28rem no-repeat, linear-gradient(135deg, #59647a 50%, transparent 50%) calc(100% - .68rem) 52% / .28rem .28rem no-repeat, white; }
+    .primary { border-color: #5045cc; background: #5045cc; color: white; font-weight: 650; white-space: nowrap; }
+    .primary:hover:not(:disabled) { background: #4237b3; }
+    .secondary:hover { background: #f5f7fc; }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    th, td { padding: .75rem 1.25rem; border-top: 1px solid #e6eaf2; text-align: left; }
+    th { background: #f8f9fd; color: #4b5870; font-size: .875rem; }
+    th:nth-child(2) { width: 7rem; }
+    th:last-child { width: 9rem; }
+    td:first-child { overflow-wrap: anywhere; }
+    td .actions { gap: .125rem; }
+    .text-button { min-height: 2.25rem; padding: .3rem .4rem; border: 0; border-radius: .35rem; background: transparent; color: #4535a7; font-size: .875rem; font-weight: 650; white-space: nowrap; }
+    .text-button:hover { background: #eeeaff; }
+    .danger, .error { color: #a32242; }
+    #list-message { min-height: 10rem; padding: 3rem 1rem; color: #4b5870; text-align: center; }
+    #list-error { padding: 0 1.25rem .75rem; font-size: .9rem; }
+    dialog { width: min(27rem, calc(100% - 2rem)); border: 1px solid #e1e6ef; border-radius: .875rem; padding: 1.5rem; color: inherit; box-shadow: 0 15px 50px #17223933; }
+    dialog::backdrop { background: #17223980; }
+    form, label { display: grid; gap: .5rem; }
+    form { gap: 1rem; }
+    form .actions { justify-content: flex-end; }
+    @media (max-width: 35rem) {
+      th, td { padding-inline: .5rem; }
+      th:first-child, td:first-child { padding-left: .875rem; }
+      th:nth-child(2) { width: 5.25rem; }
+      th:last-child { width: 6rem; }
+      td .actions { gap: 0; }
+      .toolbar { padding-inline: .875rem; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="brand"><span class="brand-icon" aria-hidden="true">✓</span>工作台</div></header>
+  <main>
+    <div class="heading">
+      <h1>任务管理</h1>
+      <button class="primary" id="add-task" disabled><span aria-hidden="true">＋</span> 新建任务</button>
+    </div>
+    <section class="summary" aria-label="任务状态统计">
+      <div><span class="badge" data-status="todo">待处理</span><strong id="count-todo">—</strong></div>
+      <div><span class="badge" data-status="doing">进行中</span><strong id="count-doing">—</strong></div>
+      <div><span class="badge" data-status="done">已完成</span><strong id="count-done">—</strong></div>
+    </section>
+    <section class="panel" aria-labelledby="list-heading">
+      <div class="toolbar">
+        <h2 id="list-heading">任务列表</h2>
+        <div class="filters">
+          <input id="search" type="search" aria-label="搜索任务名称" placeholder="搜索任务名称">
+          <select id="filter" aria-label="筛选任务状态">
+            <option value="">全部状态</option>
+            <option value="todo">待处理</option>
+            <option value="doing">进行中</option>
+            <option value="done">已完成</option>
+          </select>
+        </div>
+      </div>
+      <p class="error" id="list-error" role="alert" hidden></p>
+      <table aria-labelledby="list-heading">
+        <thead><tr><th scope="col">任务</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+        <tbody id="task-rows"></tbody>
+      </table>
+      <div id="list-message">
+        <p id="message-text" role="status">正在加载任务…</p>
+        <button class="text-button" id="retry" hidden>重新加载</button>
+      </div>
+    </section>
+  </main>
+  <template id="task-row">
+    <tr><td></td><td><span class="badge"></span></td><td>
+      <div class="actions"><button class="text-button">编辑</button><button class="text-button danger">删除</button></div>
+    </td></tr>
+  </template>
+  <dialog id="editor" aria-labelledby="editor-heading">
+    <form id="task-form">
+      <h2 id="editor-heading">新建任务</h2>
+      <label>任务名称<input id="title" maxlength="100" required autofocus></label>
+      <label>任务状态
+        <select id="status">
+          <option value="todo">待处理</option><option value="doing">进行中</option><option value="done">已完成</option>
+        </select>
+      </label>
+      <p class="error" id="form-error" role="alert" hidden></p>
+      <div class="actions">
+        <button class="secondary" id="cancel" type="button">取消</button>
+        <button class="primary" id="save" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const find = id => document.getElementById(id);
+    const endpoint = 'http://127.0.0.1:8080/api/tasks';
+    const labels = { todo: '待处理', doing: '进行中', done: '已完成' };
+    const editor = find('editor');
+    const title = find('title');
+    const status = find('status');
+    const save = find('save');
+    const cancel = find('cancel');
+    let tasks = [];
+    let editingId = null;
+    let loaded = false;
+
+    function showError(id, message = '') {
+      const element = find(id);
+      element.textContent = message;
+      element.hidden = !message;
+    }
+
+    async function request(url, method = 'GET', data) {
+      const options = { method };
+      if (data) {
+        options.headers = { 'Content-Type': 'application/json' };
+        options.body = JSON.stringify(data);
+      }
+      const response = await fetch(url, options).catch(() => { throw new Error('连接失败，请检查服务后重试。'); });
+      if (response.status === 204) return;
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result === null) throw new Error(result?.error || '操作失败，请重试。');
+      return result;
+    }
+
+    function openEditor(task) {
+      editingId = task?.id ?? null;
+      find('editor-heading').textContent = task ? '编辑任务' : '新建任务';
+      title.value = task?.title ?? '';
+      status.value = task?.status ?? 'todo';
+      showError('form-error');
+      editor.showModal();
+    }
+
+    function render() {
+      if (!loaded) return;
+      for (const key of Object.keys(labels)) {
+        find(`count-${key}`).textContent = tasks.filter(task => task.status === key).length;
+      }
+      const query = find('search').value.trim().toLowerCase();
+      const state = find('filter').value;
+      const visible = tasks.filter(task => (!state || task.status === state) && task.title.toLowerCase().includes(query));
+      find('task-rows').replaceChildren(...visible.map(task => {
+        const row = find('task-row').content.cloneNode(true);
+        row.querySelector('td').textContent = task.title;
+        const badge = row.querySelector('.badge');
+        badge.dataset.status = task.status;
+        badge.textContent = labels[task.status];
+        const [editButton, deleteButton] = row.querySelectorAll('button');
+        editButton.onclick = () => openEditor(task);
+        deleteButton.onclick = () => removeTask(task, deleteButton);
+        return row;
+      }));
+      find('list-message').hidden = visible.length > 0;
+      find('message-text').textContent = tasks.length ? '没有匹配的任务' : '暂无任务，可点击「新建任务」添加。';
+    }
+
+    async function load() {
+      find('retry').hidden = true;
+      find('message-text').textContent = '正在加载任务…';
+      try {
+        tasks = await request(endpoint);
+        loaded = true;
+        find('add-task').disabled = false;
+        render();
+      } catch (error) {
+        find('message-text').textContent = error.message;
+        find('retry').hidden = false;
+      }
+    }
+
+    async function removeTask(task, button) {
+      if (!confirm(`删除任务「${task.title}」？`)) return;
+      button.disabled = true;
+      showError('list-error');
+      try {
+        await request(`${endpoint}/${task.id}`, 'DELETE');
+        tasks = tasks.filter(item => item.id !== task.id);
+        render();
+      } catch (error) {
+        showError('list-error', error.message);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    find('task-form').onsubmit = async event => {
+      event.preventDefault();
+      save.disabled = cancel.disabled = true;
+      showError('form-error');
+      const id = editingId;
+      try {
+        const record = await request(id === null ? endpoint : `${endpoint}/${id}`, id === null ? 'POST' : 'PUT', {
+          title: title.value.trim(), status: status.value
+        });
+        tasks = id === null ? [record, ...tasks] : tasks.map(task => task.id === id ? record : task);
+        editor.close();
+        render();
+      } catch (error) {
+        showError('form-error', error.message);
+      } finally {
+        save.disabled = cancel.disabled = false;
+      }
+    };
+
+    editor.oncancel = event => { if (save.disabled) event.preventDefault(); };
+    cancel.onclick = () => editor.close();
+    find('add-task').onclick = () => openEditor();
+    find('retry').onclick = load;
+    find('search').oninput = find('filter').onchange = render;
+    load();
+  </script>
+</body>
+</html>

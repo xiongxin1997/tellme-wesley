@@ -1,0 +1,3 @@
+/.codegraph/
+/backend/target/
+/backend/tasks.db*
